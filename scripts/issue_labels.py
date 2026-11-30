@@ -8,13 +8,13 @@ The repository comes from --repo or GITHUB_REPOSITORY, the token from GITHUB_TOK
 This file is the only copy of the rules; lina, lina-app and lina-os call it through
 .github/workflows/issue-labels.yml in lina-system/.github.
 
-Aside orchestrates LINA development with three coding tools, and every issue that is not a
+LINA is developed with three coding tools, and every issue that is not a
 parent or the Roadmap carries exactly one of four tool labels: claude (Claude Code, Opus-led;
 the default), claude-fable (Claude Code, Fable-led; big, deep or new work), agy (Antigravity)
 or cursor (Cursor). Which Claude Code seat runs an issue is decided here, on the issue, not at
 hand-off or in the pull request. The Antigravity Orchestrator suits wide work on an
-established pattern, which a rule cannot detect reliably, so rule 4 is conservative; Aside
-sends other pattern-following work to agy by hand with a Tool line.
+established pattern, which a rule cannot detect reliably, so rule 4 is conservative; other
+pattern-following work is sent to agy by hand with a Tool line.
 
 Tool, first rule that matches:
   1. A `Tool: <claude|claude-fable|agy|cursor> — <reason>` line. Without a reason it is ignored.
