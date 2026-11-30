@@ -20,29 +20,38 @@
   color: bfd4f2
   description: "Kind: refactor, tests, CI, build or other upkeep (chore:, refactor:, test:, ci:, build:)"
 
-# Runner. Judged by scripts/issue_labels.py; change it with a `Runner: <name> — <reason>` line.
+# Tool. Judged by scripts/issue_labels.py; change it with a `Tool: <name> — <reason>` line.
 # Parent issues and the Roadmap carry none.
-- name: dsh
-  color: 0e8a16
-  description: "Runner: DeepSeek Harness - size S code change in one area"
-- name: grok-cursor
-  color: 1d76db
-  description: "Runner: grok or cursor-agent (same model) - size M code change in one area"
+- name: claude
+  color: d97757
+  description: "Tool: Claude Code - size L, several areas, Rust core, research, design, migrations; the default"
 - name: agy
   color: fbca04
-  description: "Runner: Antigravity - documentation only, no design decision"
+  description: "Tool: Antigravity - documentation only, and size M changes in one area"
+- name: cursor
+  color: 006b75
+  description: "Tool: Cursor - size S changes in one area"
+
+# Retired 2026-12-01. Kept so closed issues keep their history; the rules never add them
+# and remove them from open issues.
+- name: dsh
+  color: 0e8a16
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+- name: grok-cursor
+  color: 1d76db
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
 - name: omo-opus
   color: 8a63d2
-  description: "Runner: omo on Opus 5.5 medium (default) - research, planning, design, docs at L, many areas"
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
 - name: omo-astra
   color: 0052cc
-  description: "Runner: omo on GPT-6 astra high - one narrow hard task a test checks: store, migration, hard fix"
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
 - name: omo
   color: 5319e7
-  description: "Old runner label, replaced by omo-opus or omo-astra; the rules no longer add it"
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
 - name: needs-routing
   color: e99695
-  description: "No runner yet: lina-next writes the Size and Runner lines, then the workflow labels it"
+  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
 
 # Size, from the Size line in Context (scaffold work is always L).
 - name: size/S

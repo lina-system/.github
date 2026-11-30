@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Judge size and runner for lina-system issues and keep their labels in line.
+"""Judge size and tool for lina-system issues and keep their labels in line.
 
   issue_labels.py sync   [--repo OWNER/NAME] [--labels-file PATH] [--dry-run]
   issue_labels.py issues [--repo OWNER/NAME] [--issue N] [--dry-run]
@@ -8,25 +8,24 @@ The repository comes from --repo or GITHUB_REPOSITORY, the token from GITHUB_TOK
 This file is the only copy of the rules; lina, lina-app and lina-os call it through
 .github/workflows/issue-labels.yml in lina-system/.github.
 
-omo runs with one of two main models. omo-opus (Opus 5.5 medium) is the default: research,
-planning, design comparison, documents and screen copy, work across areas or repositories,
-and results people read. omo-astra (GPT-6 astra high) takes one narrow, deep task whose
-answer a test can check; omo describes that profile as "Obsessive focus on one hard task"
-and "NOT RECOMMENDED FOR WRITING OR EVERYDAY WORK". When unsure, omo-opus.
+Aside orchestrates LINA development with three coding tools, and every issue that is not a
+parent or the Roadmap carries exactly one tool label: claude (Claude Code), agy (Antigravity)
+or cursor (Cursor). When unsure, claude.
 
-Runner, first rule that matches:
-  1. A `Runner: <dsh|grok-cursor|agy|omo-opus|omo-astra> — <reason>` line. Without a reason it
-     is ignored. The old `omo` is read as omo-opus.
-  2. omo-opus: research work; device, real-data or measurement work; documentation only at
+Tool, first rule that matches:
+  1. A `Tool: <claude|agy|cursor> — <reason>` line. Without a reason it is ignored.
+  2. claude: research work; device, real-data or measurement work; documentation only at
      size L; three or more title scopes; no checkable Done when; a design decision still
-     open; a title scope in OPUS_SCOPES.
-  3. omo-astra: a title scope in ASTRA_SCOPES; a migration (the title moves or migrates
+     open; a title scope in CLAUDE_SCOPES; a migration (the title moves or migrates
      something into a new place); a fix with a reproduction (a failure rate like "failed in
-     3 of 62 runs", or flaky); a fix or perf at size M or L with one title scope.
-  4. omo-opus: the body is about security, credentials or personal data; size L.
-  5. Documentation only, no design decision -> agy.
-  6. S -> dsh, M -> grok-cursor.
-  7. Otherwise -> needs-routing. lina-next writes Size: and Runner: lines and the next run labels it.
+     3 of 62 runs", or flaky); a fix or perf at size M or L with one title scope; the body
+     is about security, credentials or personal data; size L.
+  3. agy: documentation only, no design decision; otherwise size M.
+  4. cursor: size S.
+  5. No size could be judged -> claude, the default tool.
+
+The labels used before 2026-12-01 (LEGACY_LABELS) are never added. They are removed from
+open issues without a comment and kept on closed issues as history.
 
 Size: S is 1-2 files, about 100 lines, one area; M is 3-8 files or a few hundred lines,
 one area; L is larger, several areas, or a new subsystem or scaffold. The Size line is
@@ -45,11 +44,13 @@ from pathlib import Path
 
 API = "https://api.github.com"
 LABELS_FILE = Path(__file__).resolve().parent.parent / "labels.yml"
-RUNNERS = ("dsh", "grok-cursor", "agy", "omo-opus", "omo-astra")
-LEGACY_RUNNERS = {"omo": "omo-opus"}  # Still defined in labels.yml, never added; replaced when found.
+TOOLS = ("claude", "agy", "cursor")
+DEFAULT_TOOL = "claude"
+NEEDS_ROUTING = "needs-routing"  # Retired like the others, but also removed from closed issues.
+# Retired 2026-12-01. Still defined in labels.yml for closed issues; never added, removed from open issues.
+LEGACY_LABELS = ("dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", NEEDS_ROUTING)
 SIZES = ("S", "M", "L")
 SIZE_LABELS = {size: f"size/{size}" for size in SIZES}
-NEEDS_ROUTING = "needs-routing"
 RETIRED = ("ready", "blocked")  # GitHub's own issue dependencies replace these.
 KIND_BY_TYPE = {
     "feat": "enhancement",
@@ -65,19 +66,21 @@ KIND_BY_TYPE = {
 KINDS = set(KIND_BY_TYPE.values())
 # After the GitHub Copilot coding agent guidance: keep sensitive, production-critical
 # and cross-cutting work with the agent that can run and check it end to end.
-# Risky areas that touch machines, settings and people go to omo-opus; those with a
-# contract a test can hold go to omo-astra. A scope in neither is judged by the other rules.
-OPUS_SCOPES = {"install", "config", "service", "release", "fleet", "secrets", "models"}
-ASTRA_SCOPES = {"store", "migrate", "auth", "merge", "ci"}
+# Risky areas that touch machines, settings, people, stored data or the Rust core go to
+# claude. A scope not listed is judged by the other rules.
+CLAUDE_SCOPES = {
+    "install", "config", "service", "release", "fleet", "secrets", "models",
+    "store", "migrate", "auth", "merge", "ci", "turn-host", "rust", "core",
+}
 MANY_SCOPES = 3
 DESIGN_SCOPES = {"design", "architecture", "adr", "rfc"}
-MARKER = "<!-- lina-labels:runner -->"
+MARKER = "<!-- lina-labels:runner -->"  # Kept as is so comments already posted are edited, not duplicated.
 
 TITLE_RE = re.compile(r"^\s*([a-z]+)(?:\(([^)]*)\))?!?:", re.IGNORECASE)
 SIZE_RE = re.compile(r"\bSize:[ \t]*([SML])\b")
-RUNNER_RE = re.compile(
-    # (?![\w-]): the old `omo` must not match the start of omo-opus or omo-astra and take the rest as a reason.
-    r"\bRunner:[ \t]*(dsh|grok-cursor|agy|omo-opus|omo-astra|omo)(?![\w-])[ \t]*(?:—|–|--?|:)[ \t]*(\S[^\n]*)",
+TOOL_RE = re.compile(
+    # (?![\w-]): a longer name such as cursor-agent must not match and take the rest as a reason.
+    r"\bTool:[ \t]*(claude|agy|cursor)(?![\w-])[ \t]*(?:—|–|--?|:)[ \t]*(\S[^\n]*)",
     re.IGNORECASE,
 )
 HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
@@ -112,7 +115,7 @@ SENTENCE_RE = re.compile(r"[^.;!?\n]+")
 @dataclass
 class Judgment:
     size: str | None
-    runner: str | None  # None means needs-routing.
+    tool: str
     reason: str
 
 
@@ -121,7 +124,7 @@ class Plan:
     judgment: Judgment | None  # None for parents, the Roadmap and closed issues.
     add: set = field(default_factory=set)
     remove: set = field(default_factory=set)
-    old_runners: list = field(default_factory=list)  # Runner labels replaced by the judgment.
+    old_tools: list = field(default_factory=list)  # Tool labels replaced by the judgment; legacy ones are not listed.
 
 
 def parse_title(title):
@@ -138,13 +141,12 @@ def parse_size(body):
     return match.group(1) if match else None
 
 
-def parse_runner(body):
-    """Return (runner, reason) from a Runner line that gives a reason, else None."""
-    match = RUNNER_RE.search(body or "")
+def parse_tool(body):
+    """Return (tool, reason) from a Tool line that gives a reason, else None."""
+    match = TOOL_RE.search(body or "")
     if not match:
         return None
-    runner = match.group(1).lower()
-    return LEGACY_RUNNERS.get(runner, runner), match.group(2).strip()
+    return match.group(1).lower(), match.group(2).strip()
 
 
 def section(body, name):
@@ -204,51 +206,47 @@ def judge(title, body, labels=()):
     kind = kind or next((name for name in ("research", "qa") if name in labels), None)
     size, size_reason = judge_size(title, body)
 
-    override = parse_runner(body)
+    override = parse_tool(body)
     if override:
-        return Judgment(size, override[0], f"Runner line: {override[1]}")
-    opus, astra = "omo-opus", "omo-astra"
+        return Judgment(size, override[0], f"Tool line: {override[1]}")
     if kind in ("research", "qa"):
-        return Judgment(size, opus, f"{kind} work")
+        return Judgment(size, "claude", f"{kind} work")
     measured = mentions(MEASURE_RE, f"{title}\n{body}")
     if measured:
-        return Judgment(size, opus, f"device, real data or measurement ({measured})")
+        return Judgment(size, "claude", f"device, real data or measurement ({measured})")
     if kind == "docs" and size == "L":
-        return Judgment(size, opus, "documentation only, size L")
+        return Judgment(size, "claude", "documentation only, size L")
     if len(scopes) >= MANY_SCOPES:
-        return Judgment(size, opus, f"{len(scopes)} areas ({', '.join(sorted(scopes))})")
+        return Judgment(size, "claude", f"{len(scopes)} areas ({', '.join(sorted(scopes))})")
     if not has_done_when(body):
-        return Judgment(size, opus, "no checkable Done when")
+        return Judgment(size, "claude", "no checkable Done when")
     design = sorted(scopes & DESIGN_SCOPES)
     open_design = mentions(OPEN_DESIGN_RE, body)
     if design or open_design:
-        return Judgment(size, opus, f"design decision open ({', '.join(design) or open_design})")
-    risky = sorted(scopes & OPUS_SCOPES)
+        return Judgment(size, "claude", f"design decision open ({', '.join(design) or open_design})")
+    risky = sorted(scopes & CLAUDE_SCOPES)
     if risky:
-        return Judgment(size, opus, f"risky scope ({', '.join(risky)})")
-    risky = sorted(scopes & ASTRA_SCOPES)
-    if risky:
-        return Judgment(size, astra, f"risky scope with a testable contract ({', '.join(risky)})")
+        return Judgment(size, "claude", f"risky scope ({', '.join(risky)})")
     migration = MIGRATION_RE.search(title or "")
     if migration:
-        return Judgment(size, astra, f"migration ({migration.group(0)})")
+        return Judgment(size, "claude", f"migration ({migration.group(0)})")
     repro = mentions(REPRO_RE, f"{title}\n{body}") if kind == "fix" else None
     if repro:
-        return Judgment(size, astra, f"fix with a reproduction ({repro})")
+        return Judgment(size, "claude", f"fix with a reproduction ({repro})")
     if kind in ("fix", "perf") and size in ("M", "L") and len(scopes) <= 1:
-        return Judgment(size, astra, f"{kind} at size {size} in one area")
+        return Judgment(size, "claude", f"{kind} at size {size} in one area")
     sensitive = mentions(SENSITIVE_RE, body)
     if sensitive:
-        return Judgment(size, opus, f"security, credentials or personal data ({sensitive})")
+        return Judgment(size, "claude", f"security, credentials or personal data ({sensitive})")
     if size == "L":
-        return Judgment(size, opus, f"size L: {size_reason}")
+        return Judgment(size, "claude", f"size L: {size_reason}")
     if kind == "docs":
         return Judgment(size, "agy", "documentation only")
-    if size == "S":
-        return Judgment(size, "dsh", "size S")
     if size == "M":
-        return Judgment(size, "grok-cursor", "size M")
-    return Judgment(size, None, f"needs routing: {size_reason}")
+        return Judgment(size, "agy", "size M")
+    if size == "S":
+        return Judgment(size, "cursor", "size S")
+    return Judgment(size, DEFAULT_TOOL, "no size given; the default tool")
 
 
 def is_parent_or_roadmap(issue):
@@ -267,9 +265,9 @@ def plan_issue(issue):
     kind = KIND_BY_TYPE.get(parse_title(issue.get("title"))[0] or "")
     if kind and not labels & KINDS:
         plan.add.add(kind)
-    runner_labels = set(RUNNERS) | set(LEGACY_RUNNERS)
+    managed = set(TOOLS) | set(LEGACY_LABELS)
     if is_parent_or_roadmap(issue):
-        plan.remove |= labels & (runner_labels | {NEEDS_ROUTING})
+        plan.remove |= labels & managed
         return finish(plan, labels)
 
     judgment = judge(issue.get("title"), issue.get("body"), labels)
@@ -277,12 +275,12 @@ def plan_issue(issue):
     if judgment.size:
         plan.add.add(SIZE_LABELS[judgment.size])
         plan.remove |= labels & (set(SIZE_LABELS.values()) - {SIZE_LABELS[judgment.size]})
-    want = {judgment.runner} if judgment.runner else {NEEDS_ROUTING}
-    plan.add |= want
-    plan.remove |= labels & ((runner_labels | {NEEDS_ROUTING}) - want)
-    current = sorted(labels & runner_labels)
-    if current and set(current) != (want & set(RUNNERS)):
-        plan.old_runners = current
+    plan.add.add(judgment.tool)
+    plan.remove |= labels & (managed - {judgment.tool})
+    # Only a tool label that differs earns the comment; replacing a legacy label stays silent.
+    current = sorted(labels & set(TOOLS))
+    if current and current != [judgment.tool]:
+        plan.old_tools = current
     return finish(plan, labels)
 
 
@@ -292,15 +290,12 @@ def finish(plan, labels):
     return plan
 
 
-def comment_body(old_runners, judgment):
-    old = ", ".join(f"`{name}`" for name in old_runners)
-    if judgment.runner:
-        head = f"Runner label set by the routing rules: `{judgment.runner}` (was {old})."
-    else:
-        head = f"Runner label removed (was {old}): the routing rules could not decide, so this issue is `{NEEDS_ROUTING}`."
+def comment_body(old_tools, judgment):
+    old = ", ".join(f"`{name}`" for name in old_tools)
     return (
-        f"{MARKER}\n{head}\nReason: {judgment.reason}.\n\n"
-        "To choose another runner, write `Runner: <dsh|grok-cursor|agy|omo-opus|omo-astra> — <reason>` in Context; "
+        f"{MARKER}\nTool label set by the routing rules: `{judgment.tool}` (was {old}).\n"
+        f"Reason: {judgment.reason}.\n\n"
+        "To choose another tool, write `Tool: <claude|agy|cursor> — <reason>` in Context; "
         "a label changed by hand is put back on the next run. "
         "Rules: https://github.com/lina-system/.github/blob/main/scripts/issue_labels.py"
     )
@@ -308,9 +303,9 @@ def comment_body(old_runners, judgment):
 
 def plan_comment(existing, plan):
     """Return ('create'|'update'|None, body); existing is the marked comment or None."""
-    if not plan.old_runners or plan.judgment is None:
+    if not plan.old_tools or plan.judgment is None:
         return None, None
-    body = comment_body(plan.old_runners, plan.judgment)
+    body = comment_body(plan.old_tools, plan.judgment)
     if existing is None:
         return "create", body
     return ("update", body) if existing["body"] != body else (None, None)
@@ -417,16 +412,16 @@ def run_issues(gh, repo, only):
         for name in sorted(plan.remove):
             print(f"#{number} remove {name}")
             gh.write("DELETE", f"/repos/{repo}/issues/{number}/labels/{quote(name)}")
-        if not plan.old_runners:
+        if not plan.old_tools:
             continue
         comments = gh.get_all(f"/repos/{repo}/issues/{number}/comments?per_page=100")
         existing = next((c for c in comments if MARKER in (c.get("body") or "")), None)
         action, body = plan_comment(existing, plan)
         if action == "create":
-            print(f"#{number} comment runner {cell(plan.old_runners)} -> {plan.judgment.runner or NEEDS_ROUTING}")
+            print(f"#{number} comment tool {cell(plan.old_tools)} -> {plan.judgment.tool}")
             gh.write("POST", f"/repos/{repo}/issues/{number}/comments", {"body": body})
         elif action == "update":
-            print(f"#{number} update runner comment")
+            print(f"#{number} update tool comment")
             gh.write("PATCH", f"/repos/{repo}/issues/comments/{existing['id']}", {"body": body})
     table = "\n".join(rows) + "\n"
     if gh.dry_run:

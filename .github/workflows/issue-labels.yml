@@ -58,7 +58,7 @@ jobs:
           python -m pip install --disable-pip-version-check --quiet PyYAML==6.0.3
           python org/scripts/issue_labels.py sync
 
-      - name: Judge size and runner
+      - name: Judge size and tool
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
