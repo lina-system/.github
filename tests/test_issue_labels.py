@@ -32,7 +32,7 @@ JUDGE_CASES = [
     ("lina#80 docs(design)", "docs(design): carry the Hermes operating patterns into the fork",
      body("- Depends on: none\n- Size: M",
           done="## Done when\n\n- [ ] The note exists.\n- [ ] No dates, machine names or secrets; the grep is in the PR.\n"),
-     "M", "claude"),
+     "M", "agy"),
     ("lina#79 fix S", "fix(update): stop update from offering the official Hermes repository as upstream",
      body("- Depends on: none\n- Size: S"), "S", "cursor"),
     ("lina#78 fix S", "fix(lina_helper): keep endpoint-based driver resolution during recovery",
@@ -40,7 +40,7 @@ JUDGE_CASES = [
     ("lina#77 fix S", "fix(workspace): load Desk instructions for nested task workspaces",
      body("- Depends on: none\n- Size: S"), "S", "cursor"),
     ("lina-app#2 scaffold", "chore(repo): scaffold the web client with alpha versioning, CI and the generated API client",
-     body("- Depends on: none. Size: M (a few days)."), "L", "claude"),
+     body("- Depends on: none. Size: M (a few days)."), "L", "agy"),
     ("lina#61 ci(merge) M", "ci(merge): enforce the delivery procedure with required checks and write it down",
      body("- Part of #26. Depends on: none. Size: M."), "M", "claude"),
     ("lina#9 build(deps) S", "build(deps): drop the extras of deleted features",
@@ -49,7 +49,7 @@ JUDGE_CASES = [
      "S", "cursor"),
     ("research prefix", "research(os): pick the base image", body("- Size: S"), "S", "claude"),
     ("measurement in body", "test(memory): x", body("- Size: S", summary="Measure the cache hit rate."), "S", "claude"),
-    ("size L", "feat(memory): x", body("- Size: L (a week or more)."), "L", "claude"),
+    ("size L", "feat(memory): x", body("- Size: L (a week or more)."), "L", "agy"),
     ("risky scope at S", "feat(install): x", body("- Size: S"), "S", "claude"),
     ("risky scope in a list", "fix(api, auth): x", body("- Size: S"), "S", "claude"),
     ("credentials in body", "fix(home): x", body("- Size: S", summary="Move the API keys into the keychain."), "S", "claude"),
@@ -67,7 +67,7 @@ JUDGE_CASES = [
     ("empty Done when", "fix(home): x", body("- Size: S", done="## Done when\n\n- [ ]\n"), "S", "claude"),
     ("open question", "feat(home): x", body("- Size: M", summary="Open question: which card order."), "M", "claude"),
     ("docs only", "docs(readme): fix the install steps", body("- Size: S"), "S", "agy"),
-    ("M code", "feat(home): x", body("- Size: M (a few days)."), "M", "agy"),
+    ("M code", "feat(home): x", body("- Size: M (a few days)."), "M", "claude"),
     ("S code", "feat(home): x", body("- Size: S"), "S", "cursor"),
     ("no size defaults to claude", "feat(home): x", body("- Depends on: none"), None, "claude"),
     ("empty Size and Tool fields default to claude", "feat(home): x", body("- Size:\n- Tool:"), None, "claude"),
@@ -86,6 +86,7 @@ def test_no_size_reason_names_the_default():
 
 
 # One row per rule, in rule order, then the real issues the claude rules were first decided on (2026-11-02).
+# Since 2026-12-01 documents and broad work go to agy, deep work and size M to claude.
 RULE_CASES = [
     # (case, title, body, size, tool)
     ("Tool line claude beats size S", "fix(home): x", body("- Size: S\n- Tool: claude — the owner reads the result"),
@@ -98,17 +99,14 @@ RULE_CASES = [
      "S", "claude"),
     ("Tool line without a reason is ignored", "fix(home): x", body("- Size: S\n- Tool: agy"), "S", "cursor"),
     ("Tool line with a longer name is ignored", "feat(home): x", body("- Size: M\n- Tool: cursor-agent - y"),
-     "M", "agy"),
+     "M", "claude"),
     ("legacy Runner line is ignored", "fix(home): x", body("- Size: S\n- Runner: omo-opus — needs a person"),
      "S", "cursor"),
     ("claude: research", "research(store): x", body("- Size: M"), "M", "claude"),
     ("claude: measurement", "fix(home): x", body("- Size: M", summary="Benchmark the writes."), "M", "claude"),
-    ("claude: docs only at L", "docs(guide): x", body("- Size: L"), "L", "claude"),
-    ("claude: three areas", "feat(home, api, ui): x", body("- Size: S"), "S", "claude"),
     ("claude: no Done when", "feat(home): x", "## Summary\n\nA change.\n\n## Context\n\n- Size: S\n", "S", "claude"),
     ("claude: open design", "feat(home): x", body("- Size: S", summary="The schema is TBD."), "S", "claude"),
     ("claude: design scope", "feat(architecture): x", body("- Size: S"), "S", "claude"),
-    ("claude: docs with a design scope", "docs(design): x", body("- Size: S"), "S", "claude"),
     ("claude: config scope", "fix(config): x", body("- Size: S"), "S", "claude"),
     ("claude: models scope", "feat(models): x", body("- Size: S"), "S", "claude"),
     ("claude: store scope", "feat(store): x", body("- Size: S"), "S", "claude"),
@@ -123,14 +121,28 @@ RULE_CASES = [
     ("fix with no reproduction at S is cursor", "fix(test): x", body("- Size: S", summary="It is not flaky."),
      "S", "cursor"),
     ("claude: fix at M in one area", "fix(home): x", body("- Size: M"), "M", "claude"),
-    ("claude: perf at L in one area", "perf(memory): x", body("- Size: L"), "L", "claude"),
     ("claude: security", "feat(home): x", body("- Size: M", summary="Store the API keys safely."), "M", "claude"),
-    ("claude: other work at L", "chore(repo): x", body("- Size: L"), "L", "claude"),
     ("agy: docs only at S", "docs(readme): x", body("- Size: S"), "S", "agy"),
+    ("agy: docs at L", "docs(guide): x", body("- Size: L"), "L", "agy"),
+    ("agy: docs with a design scope", "docs(design): x", body("- Size: S"), "S", "agy"),
+    ("agy: docs with an open design decision", "docs(guide): x", body("- Size: M", summary="The layout is TBD."),
+     "M", "agy"),
+    ("agy: docs in a claude scope", "docs(rust): x", body("- Size: S"), "S", "agy"),
     ("agy: docs only at M", "docs(guide): x", body("- Size: M"), "M", "agy"),
     ("agy: docs only with no size", "docs(guide): x", body("- Depends on: none"), None, "agy"),
-    ("agy: fix at M in two areas", "fix(home, api): x", body("- Size: M"), "M", "agy"),
-    ("agy: feat at M", "feat(home): x", body("- Size: M"), "M", "agy"),
+    ("agy: feat at L with no deep-work mark", "feat(home): x", body("- Size: L"), "L", "agy"),
+    ("agy: perf at L in one area", "perf(memory): x", body("- Size: L"), "L", "agy"),
+    ("agy: other work at L", "chore(repo): x", body("- Size: L"), "L", "agy"),
+    ("agy: scaffold", "chore(app): scaffold the client", body("- Size: S"), "L", "agy"),
+    ("agy: three areas", "feat(home, api, ui): x", body("- Size: S"), "S", "agy"),
+    ("claude beats broad: turn-host at L", "feat(turn-host): x", body("- Size: L"), "L", "claude"),
+    ("claude beats broad: rust at L", "feat(rust): x", body("- Size: L"), "L", "claude"),
+    ("claude beats broad: migration at L", "refactor(memory): migrate the notes table", body("- Size: L"),
+     "L", "claude"),
+    ("claude beats broad: security at L", "feat(home): x", body("- Size: L", summary="Store the API keys safely."),
+     "L", "claude"),
+    ("claude: fix at M in two areas", "fix(home, api): x", body("- Size: M"), "M", "claude"),
+    ("claude: feat at M", "feat(home): x", body("- Size: M"), "M", "claude"),
     ("cursor: chore at S", "chore(repo): x", body("- Size: S"), "S", "cursor"),
     ("lina#12 store", "feat(store): keep each message once in memory.messages and have the core read and write it",
      body("- Part of #3. Depends on: #11, #8. Size: L (a week or more).",
@@ -179,14 +191,14 @@ LABEL_CASES = [
      issue("fix(update): x", body("- Size: S")), {"bug", "size/S", "cursor"}, set(), []),
     ("size label follows the judgment",
      issue("chore(repo): scaffold the app", body("- Size: M"), labels=["maintenance", "size/M", "cursor"]),
-     {"size/L", "claude"}, {"size/M", "cursor"}, ["cursor"]),
+     {"size/L", "agy"}, {"size/M", "cursor"}, ["cursor"]),
     ("legacy label is replaced without a comment",
      issue("fix(update): x", body("- Size: S"), labels=["bug", "size/S", "dsh"]),
      {"cursor"}, {"dsh"}, []),
     ("every legacy label leaves an open issue without a comment",
      issue("feat(home): x", body("- Size: M"),
            labels=["enhancement", "size/M", "dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", "needs-routing"]),
-     {"agy"}, {"dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", "needs-routing"}, []),
+     {"claude"}, {"dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", "needs-routing"}, []),
     ("legacy and a differing tool label: the comment names only the tool label",
      issue("fix(update): x", body("- Size: S"), labels=["bug", "size/S", "grok-cursor", "claude"]),
      {"cursor"}, {"grok-cursor", "claude"}, ["claude"]),
@@ -283,3 +295,36 @@ def test_label_descriptions_fit_github():
     labels = yaml.safe_load((Path(__file__).resolve().parent.parent / "labels.yml").read_text())
     labels = labels if isinstance(labels, list) else labels["labels"]
     assert [label["name"] for label in labels if len(label.get("description") or "") > 100] == []
+
+
+def test_label_routing():
+    """The documentation label routes like a docs title; the ui label like broad work."""
+    assert il.judge("Write the install guide", body("- Size: L"), {"documentation"}).tool == "agy"
+    judgment = il.judge("feat(home): x", body("- Size: M"), {"ui"})
+    assert judgment.tool == "agy"
+    assert judgment.reason == "broad work: Antigravity Orchestrator (ui label)"
+    assert il.judge("feat(home): x", body("- Size: M")).tool == "claude"
+    # Deep work still wins over the ui label.
+    assert il.judge("feat(rust): x", body("- Size: M"), {"ui"}).tool == "claude"
+
+
+def test_reasons_name_the_route():
+    assert il.judge("docs(guide): x", body("- Size: L")).reason == "documentation: Antigravity with Neon alone"
+    assert il.judge("feat(home): x", body("- Size: L")).reason == "broad work: Antigravity Orchestrator (Size: L)"
+    assert il.judge("feat(home): x", body("- Size: M")).reason == "size M"
+
+
+TOOL_LINE_WINS = [
+    ("docs at L", "docs(guide): x", "- Size: L", ()),
+    ("docs with an open design decision", "docs(guide): x", "- Size: M\n- Note: TBD", ()),
+    ("feat at L", "feat(home): x", "- Size: L", ()),
+    ("turn-host at L", "feat(turn-host): x", "- Size: L", ()),
+    ("ui label at M", "feat(home): x", "- Size: M", ("ui",)),
+    ("size S", "fix(home): x", "- Size: S", ()),
+]
+
+
+@pytest.mark.parametrize(("case", "title", "context", "labels"), TOOL_LINE_WINS, ids=[c[0] for c in TOOL_LINE_WINS])
+def test_tool_line_claude_wins(case, title, context, labels):
+    judgment = il.judge(title, body(f"{context}\n- Tool: claude — the owner reads the result"), set(labels))
+    assert (judgment.tool, judgment.reason) == ("claude", "Tool line: the owner reads the result")

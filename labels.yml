@@ -24,10 +24,10 @@
 # Parent issues and the Roadmap carry none.
 - name: claude
   color: d97757
-  description: "Tool: Claude Code - size L, several areas, Rust core, research, design, migrations; the default"
+  description: "Tool: Claude Code - Rust core, migrations, security, research, size M code; the default"
 - name: agy
   color: fbca04
-  description: "Tool: Antigravity - documentation only, and size M changes in one area"
+  description: "Tool: Antigravity - documents (Neon alone) and broad size L or UI work (Orchestrator)"
 - name: cursor
   color: 006b75
   description: "Tool: Cursor - size S changes in one area"

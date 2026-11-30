@@ -14,15 +14,19 @@ or cursor (Cursor). When unsure, claude.
 
 Tool, first rule that matches:
   1. A `Tool: <claude|agy|cursor> — <reason>` line. Without a reason it is ignored.
-  2. claude: research work; device, real-data or measurement work; documentation only at
-     size L; three or more title scopes; no checkable Done when; a design decision still
-     open; a title scope in CLAUDE_SCOPES; a migration (the title moves or migrates
-     something into a new place); a fix with a reproduction (a failure rate like "failed in
-     3 of 62 runs", or flaky); a fix or perf at size M or L with one title scope; the body
-     is about security, credentials or personal data; size L.
-  3. agy: documentation only, no design decision; otherwise size M.
-  4. cursor: size S.
-  5. No size could be judged -> claude, the default tool.
+  2. Writing -> agy (Antigravity with Neon alone): a documentation issue (title type docs
+     or the documentation label), at any size, design decision open or not.
+  3. Deep work -> claude: research work; device, real-data or measurement work; no
+     checkable Done when; a design decision still open; a title scope in CLAUDE_SCOPES; a
+     migration (the title moves or migrates something into a new place); a fix with a
+     reproduction (a failure rate like "failed in 3 of 62 runs", or flaky); the body is
+     about security, credentials or personal data.
+  4. Broad work -> agy (Antigravity Orchestrator): size L (scaffolds included), MANY_SCOPES
+     or more title scopes, or the ui label. Rule 3 comes first, so a size L migration or a
+     size L change in the Rust core stays with claude.
+  5. Size S -> cursor.
+  6. Size M -> claude.
+  7. No size could be judged -> claude, the default tool.
 
 The labels used before 2026-12-01 (LEGACY_LABELS) are never added. They are removed from
 open issues without a comment and kept on closed issues as history.
@@ -209,15 +213,15 @@ def judge(title, body, labels=()):
     override = parse_tool(body)
     if override:
         return Judgment(size, override[0], f"Tool line: {override[1]}")
+    # Writing: documents go to Antigravity at any size, design decision open or not.
+    if kind == "docs" or "documentation" in labels:
+        return Judgment(size, "agy", "documentation: Antigravity with Neon alone")
+    # Deep work, checked before broad work so a size L change in the Rust core stays with claude.
     if kind in ("research", "qa"):
         return Judgment(size, "claude", f"{kind} work")
     measured = mentions(MEASURE_RE, f"{title}\n{body}")
     if measured:
         return Judgment(size, "claude", f"device, real data or measurement ({measured})")
-    if kind == "docs" and size == "L":
-        return Judgment(size, "claude", "documentation only, size L")
-    if len(scopes) >= MANY_SCOPES:
-        return Judgment(size, "claude", f"{len(scopes)} areas ({', '.join(sorted(scopes))})")
     if not has_done_when(body):
         return Judgment(size, "claude", "no checkable Done when")
     design = sorted(scopes & DESIGN_SCOPES)
@@ -233,19 +237,24 @@ def judge(title, body, labels=()):
     repro = mentions(REPRO_RE, f"{title}\n{body}") if kind == "fix" else None
     if repro:
         return Judgment(size, "claude", f"fix with a reproduction ({repro})")
-    if kind in ("fix", "perf") and size in ("M", "L") and len(scopes) <= 1:
-        return Judgment(size, "claude", f"{kind} at size {size} in one area")
     sensitive = mentions(SENSITIVE_RE, body)
     if sensitive:
         return Judgment(size, "claude", f"security, credentials or personal data ({sensitive})")
+    # Broad work: size L (scaffolds are always L), many areas or UI work.
     if size == "L":
-        return Judgment(size, "claude", f"size L: {size_reason}")
-    if kind == "docs":
-        return Judgment(size, "agy", "documentation only")
-    if size == "M":
-        return Judgment(size, "agy", "size M")
+        broad = size_reason
+    elif len(scopes) >= MANY_SCOPES:
+        broad = f"{len(scopes)} areas: {', '.join(sorted(scopes))}"
+    elif "ui" in labels:
+        broad = "ui label"
+    else:
+        broad = None
+    if broad:
+        return Judgment(size, "agy", f"broad work: Antigravity Orchestrator ({broad})")
     if size == "S":
         return Judgment(size, "cursor", "size S")
+    if size == "M":
+        return Judgment(size, "claude", "size M")
     return Judgment(size, DEFAULT_TOOL, "no size given; the default tool")
 
 
