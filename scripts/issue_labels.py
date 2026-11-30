@@ -2,31 +2,37 @@
 """Judge size and tool for lina-system issues and keep their labels in line.
 
   issue_labels.py sync   [--repo OWNER/NAME] [--labels-file PATH] [--dry-run]
-  issue_labels.py issues [--repo OWNER/NAME] [--issue N] [--dry-run]
+  issue_labels.py issues [--repo OWNER/NAME] [--issue N] [--dry-run] [--no-comment]
 
 The repository comes from --repo or GITHUB_REPOSITORY, the token from GITHUB_TOKEN.
 This file is the only copy of the rules; lina, lina-app and lina-os call it through
 .github/workflows/issue-labels.yml in lina-system/.github.
 
 Aside orchestrates LINA development with three coding tools, and every issue that is not a
-parent or the Roadmap carries exactly one tool label: claude (Claude Code), agy (Antigravity)
-or cursor (Cursor). Claude Code is the default. The Antigravity Orchestrator suits wide work
-on an established pattern, which a rule cannot detect reliably, so rule 4 is conservative;
-Aside sends other pattern-following work to agy by hand with a Tool line.
+parent or the Roadmap carries exactly one of four tool labels: claude (Claude Code, Opus-led;
+the default), claude-fable (Claude Code, Fable-led; big, deep or new work), agy (Antigravity)
+or cursor (Cursor). Which Claude Code seat runs an issue is decided here, on the issue, not at
+hand-off or in the pull request. The Antigravity Orchestrator suits wide work on an
+established pattern, which a rule cannot detect reliably, so rule 4 is conservative; Aside
+sends other pattern-following work to agy by hand with a Tool line.
 
 Tool, first rule that matches:
-  1. A `Tool: <claude|agy|cursor> — <reason>` line. Without a reason it is ignored.
+  1. A `Tool: <claude|claude-fable|agy|cursor> — <reason>` line. Without a reason it is ignored.
   2. Documentation -> agy (Antigravity with Neon alone): title type docs or the
      documentation label, at any size, design decision open or not.
-  3. Deep work -> claude: research work; the idea label (an idea needs design before any
-     work); a design decision still open; a title scope in CLAUDE_SCOPES; a migration (the
-     title moves or migrates something into a new place); the body is about security,
-     credentials or personal data.
+  3. Deep or new work -> claude-fable: research work; the idea label (an idea needs design
+     before any work); a design decision still open; a migration (the title moves or
+     migrates something into a new place, or the title scope is migrate); security,
+     credentials or personal data (in the body, or a title scope of secrets or auth); a
+     scaffold or new subsystem; a new Rust core slice (title type feat with a scope in
+     RUST_CORE_SCOPES).
   4. Wide refactor -> agy (Antigravity Orchestrator): only a title type refactor that is
-     size L or has MANY_SCOPES or more title scopes. Rule 3 comes first, so a size L
-     refactor in the Rust core stays with claude.
-  5. Size S -> cursor.
-  6. Everything else -> claude: size M, size L (scaffolds included) and no size given.
+     size L or has MANY_SCOPES or more title scopes, and has no scope in CLAUDE_SCOPES.
+  5. Size L -> claude-fable: big work, a size L refactor in a risky scope included.
+  6. A title scope in CLAUDE_SCOPES -> claude: a size S fix in the Rust core stays with
+     Claude Code, Opus-led.
+  7. Size S -> cursor.
+  8. Everything else -> claude: size M and no size given.
 
 The labels used before 2026-12-01 (LEGACY_LABELS) are never added. They are removed from
 open issues without a comment and kept on closed issues as history.
@@ -48,7 +54,7 @@ from pathlib import Path
 
 API = "https://api.github.com"
 LABELS_FILE = Path(__file__).resolve().parent.parent / "labels.yml"
-TOOLS = ("claude", "agy", "cursor")
+TOOLS = ("claude", "claude-fable", "agy", "cursor")
 NEEDS_ROUTING = "needs-routing"  # Retired like the others, but also removed from closed issues.
 # Retired 2026-12-01. Still defined in labels.yml for closed issues; never added, removed from open issues.
 LEGACY_LABELS = ("dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", NEEDS_ROUTING)
@@ -70,11 +76,15 @@ KINDS = set(KIND_BY_TYPE.values())
 # After the GitHub Copilot coding agent guidance: keep sensitive, production-critical
 # and cross-cutting work with the agent that can run and check it end to end.
 # Risky areas that touch machines, settings, people, stored data or the Rust core go to
-# claude. A scope not listed is judged by the other rules.
+# Claude Code (claude-fable when the work is new or big, claude otherwise). A scope not listed
+# is judged by the other rules.
 CLAUDE_SCOPES = {
     "install", "config", "service", "release", "fleet", "secrets", "models",
     "store", "migrate", "auth", "merge", "ci", "turn-host", "rust", "core",
 }
+MIGRATION_SCOPES = {"migrate"}
+SENSITIVE_SCOPES = {"secrets", "auth"}
+RUST_CORE_SCOPES = {"turn-host", "rust", "core"}  # A feat in one of these is a new Rust core slice.
 MANY_SCOPES = 3
 DESIGN_SCOPES = {"design", "architecture", "adr", "rfc"}
 MARKER = "<!-- lina-labels:runner -->"  # Kept as is so comments already posted are edited, not duplicated.
@@ -83,7 +93,8 @@ TITLE_RE = re.compile(r"^\s*([a-z]+)(?:\(([^)]*)\))?!?:", re.IGNORECASE)
 SIZE_RE = re.compile(r"\bSize:[ \t]*([SML])\b")
 TOOL_RE = re.compile(
     # (?![\w-]): a longer name such as cursor-agent must not match and take the rest as a reason.
-    r"\bTool:[ \t]*(claude|agy|cursor)(?![\w-])[ \t]*(?:—|–|--?|:)[ \t]*(\S[^\n]*)",
+    # claude-fable is tried before claude, so it is never read as claude followed by text.
+    r"\bTool:[ \t]*(claude-fable|claude|agy|cursor)(?![\w-])[ \t]*(?:—|–|--?|:)[ \t]*(\S[^\n]*)",
     re.IGNORECASE,
 )
 HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
@@ -184,7 +195,7 @@ def judge(title, body, labels=()):
     body = body or ""
     kind, scopes = parse_title(title)
     # A form can set the kind by label alone (the research form adds `research`, no title prefix).
-    kind = kind or next((name for name in ("research", "qa") if name in labels), None)
+    kind = kind or ("research" if "research" in labels else None)
     size, _ = judge_size(title, body)
 
     override = parse_tool(body)
@@ -193,27 +204,36 @@ def judge(title, body, labels=()):
     # Documentation goes to Antigravity at any size, design decision open or not.
     if kind == "docs" or "documentation" in labels:
         return Judgment(size, "agy", "documentation: Antigravity with Neon alone")
-    # Deep work, checked before wide refactors so a size L refactor in the Rust core stays with claude.
-    if kind in ("research", "qa"):
-        return Judgment(size, "claude", f"{kind} work")
+    # Deep or new work goes to the Fable-led seat, checked before wide refactors and risky scopes.
+    if kind == "research":
+        return Judgment(size, "claude-fable", "research work")
     if "idea" in labels:
-        return Judgment(size, "claude", "idea label: an idea needs design before any work")
+        return Judgment(size, "claude-fable", "idea label: an idea needs design before any work")
     design = sorted(scopes & DESIGN_SCOPES)
     open_design = mentions(OPEN_DESIGN_RE, body)
     if design or open_design:
-        return Judgment(size, "claude", f"design decision open ({', '.join(design) or open_design})")
+        return Judgment(size, "claude-fable", f"design decision open ({', '.join(design) or open_design})")
+    migration = MIGRATION_RE.search(title or "")
+    migration = migration.group(0) if migration else ", ".join(sorted(scopes & MIGRATION_SCOPES))
+    if migration:
+        return Judgment(size, "claude-fable", f"migration ({migration})")
+    sensitive = ", ".join(sorted(scopes & SENSITIVE_SCOPES)) or mentions(SENSITIVE_RE, body)
+    if sensitive:
+        return Judgment(size, "claude-fable", f"security, credentials or personal data ({sensitive})")
+    scaffold = SCAFFOLD_RE.search(title or "") or SCAFFOLD_RE.search(section(body, "Summary") or "")
+    if scaffold:
+        return Judgment(size, "claude-fable", f"scaffold or new subsystem ({scaffold.group(0)})")
+    rust_core = sorted(scopes & RUST_CORE_SCOPES)
+    if kind == "feat" and rust_core:
+        return Judgment(size, "claude-fable", f"new Rust core slice ({', '.join(rust_core)})")
     risky = sorted(scopes & CLAUDE_SCOPES)
+    # Wide work on an established pattern: a refactor that is size L or spans many areas, none of them risky.
+    if kind == "refactor" and (size == "L" or len(scopes) >= MANY_SCOPES) and not risky:
+        return Judgment(size, "agy", "wide refactor: Antigravity Orchestrator")
+    if size == "L":
+        return Judgment(size, "claude-fable", "size L: big work")
     if risky:
         return Judgment(size, "claude", f"risky scope ({', '.join(risky)})")
-    migration = MIGRATION_RE.search(title or "")
-    if migration:
-        return Judgment(size, "claude", f"migration ({migration.group(0)})")
-    sensitive = mentions(SENSITIVE_RE, body)
-    if sensitive:
-        return Judgment(size, "claude", f"security, credentials or personal data ({sensitive})")
-    # Wide work on an established pattern: only a refactor that is size L or spans many areas.
-    if kind == "refactor" and (size == "L" or len(scopes) >= MANY_SCOPES):
-        return Judgment(size, "agy", "wide refactor: Antigravity Orchestrator")
     if size == "S":
         return Judgment(size, "cursor", "size S")
     if size is None:
@@ -267,15 +287,19 @@ def comment_body(old_tools, judgment):
     return (
         f"{MARKER}\nTool label set by the routing rules: `{judgment.tool}` (was {old}).\n"
         f"Reason: {judgment.reason}.\n\n"
-        "To choose another tool, write `Tool: <claude|agy|cursor> — <reason>` in Context; "
+        f"To choose another tool, write `Tool: <{'|'.join(TOOLS)}> — <reason>` in Context; "
         "a label changed by hand is put back on the next run. "
         "Rules: https://github.com/lina-system/.github/blob/main/scripts/issue_labels.py"
     )
 
 
-def plan_comment(existing, plan):
-    """Return ('create'|'update'|None, body); existing is the marked comment or None."""
-    if not plan.old_tools or plan.judgment is None:
+def plan_comment(existing, plan, comment=True):
+    """Return ('create'|'update'|None, body); existing is the marked comment or None.
+
+    comment=False (--no-comment) plans none: in a rules migration the rule, not a person,
+    moves many labels at once.
+    """
+    if not comment or not plan.old_tools or plan.judgment is None:
         return None, None
     body = comment_body(plan.old_tools, plan.judgment)
     if existing is None:
@@ -363,7 +387,7 @@ def cell(names):
     return ", ".join(sorted(names)) or "-"
 
 
-def run_issues(gh, repo, only):
+def run_issues(gh, repo, only, comment=True):
     if only:
         issues = [gh.request("GET", f"/repos/{repo}/issues/{only}")[0]]
     else:
@@ -384,11 +408,11 @@ def run_issues(gh, repo, only):
         for name in sorted(plan.remove):
             print(f"#{number} remove {name}")
             gh.write("DELETE", f"/repos/{repo}/issues/{number}/labels/{quote(name)}")
-        if not plan.old_tools:
+        if not comment or not plan.old_tools:
             continue
         comments = gh.get_all(f"/repos/{repo}/issues/{number}/comments?per_page=100")
         existing = next((c for c in comments if MARKER in (c.get("body") or "")), None)
-        action, body = plan_comment(existing, plan)
+        action, body = plan_comment(existing, plan, comment)
         if action == "create":
             print(f"#{number} comment tool {cell(plan.old_tools)} -> {plan.judgment.tool}")
             gh.write("POST", f"/repos/{repo}/issues/{number}/comments", {"body": body})
@@ -408,6 +432,8 @@ def main(argv=None):
     parser.add_argument("--labels-file", default=str(LABELS_FILE))
     parser.add_argument("--issue", type=int)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-comment", action="store_true",
+                        help="issues mode: change labels but create or update no tool comment (rules migrations)")
     args = parser.parse_args(argv)
     if not args.repo:
         parser.error("--repo or GITHUB_REPOSITORY is required")
@@ -415,7 +441,7 @@ def main(argv=None):
     if args.mode == "sync":
         run_sync(gh, args.repo, args.labels_file)
     else:
-        run_issues(gh, args.repo, args.issue)
+        run_issues(gh, args.repo, args.issue, comment=not args.no_comment)
 
 
 if __name__ == "__main__":

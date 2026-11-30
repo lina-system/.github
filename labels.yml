@@ -24,7 +24,10 @@
 # Parent issues and the Roadmap carry none.
 - name: claude
   color: d97757
-  description: "Tool: Claude Code - the default: size M and L code, Rust core, migrations, security, research"
+  description: "Tool: Claude Code, Opus-led - the default: size M code, bug fixes, Rust follow-ups, no size"
+- name: claude-fable
+  color: a0522d
+  description: "Tool: Claude Code, Fable-led - new designs and Rust slices, migrations, security, size L"
 - name: agy
   color: fbca04
   description: "Tool: Antigravity - documents (Neon alone); wide refactors on an existing pattern (Orchestrator)"
