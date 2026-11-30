@@ -25,7 +25,8 @@ Tool, first rule that matches:
      migrates something into a new place, or the title scope is migrate); security,
      credentials or personal data (in the body, or a title scope of secrets or auth); a
      scaffold or new subsystem; a new Rust core slice (title type feat with a scope in
-     RUST_CORE_SCOPES).
+     RUST_CORE_SCOPES). At size S an open design decision, a migration or a security mark
+     keeps the issue with Claude Code but on the Opus-led seat (claude), since the work is small.
   4. Wide refactor -> agy (Antigravity Orchestrator): only a title type refactor that is
      size L or has MANY_SCOPES or more title scopes, and has no scope in CLAUDE_SCOPES.
   5. Size L -> claude-fable: big work, a size L refactor in a risky scope included.
@@ -209,17 +210,20 @@ def judge(title, body, labels=()):
         return Judgment(size, "claude-fable", "research work")
     if "idea" in labels:
         return Judgment(size, "claude-fable", "idea label: an idea needs design before any work")
+    # A size S issue stays small whatever its wording says: these three marks keep it with Claude Code
+    # (never cursor) but on the Opus-led seat.
+    seat = "claude" if size == "S" else "claude-fable"
     design = sorted(scopes & DESIGN_SCOPES)
     open_design = mentions(OPEN_DESIGN_RE, body)
     if design or open_design:
-        return Judgment(size, "claude-fable", f"design decision open ({', '.join(design) or open_design})")
+        return Judgment(size, seat, f"design decision open ({', '.join(design) or open_design})")
     migration = MIGRATION_RE.search(title or "")
     migration = migration.group(0) if migration else ", ".join(sorted(scopes & MIGRATION_SCOPES))
     if migration:
-        return Judgment(size, "claude-fable", f"migration ({migration})")
+        return Judgment(size, seat, f"migration ({migration})")
     sensitive = ", ".join(sorted(scopes & SENSITIVE_SCOPES)) or mentions(SENSITIVE_RE, body)
     if sensitive:
-        return Judgment(size, "claude-fable", f"security, credentials or personal data ({sensitive})")
+        return Judgment(size, seat, f"security, credentials or personal data ({sensitive})")
     scaffold = SCAFFOLD_RE.search(title or "") or SCAFFOLD_RE.search(section(body, "Summary") or "")
     if scaffold:
         return Judgment(size, "claude-fable", f"scaffold or new subsystem ({scaffold.group(0)})")
