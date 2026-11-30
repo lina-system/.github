@@ -48,7 +48,8 @@ JUDGE_CASES = [
           done="## Done when\n\n- `pyproject.toml` and `uv.lock` are trimmed, and the installed size is recorded.\n"),
      "S", "cursor"),
     ("research prefix", "research(os): pick the base image", body("- Size: S"), "S", "claude"),
-    ("measurement in body", "test(memory): x", body("- Size: S", summary="Measure the cache hit rate."), "S", "claude"),
+    ("measurement in body no longer decides", "test(memory): x",
+     body("- Size: S", summary="Measure the cache hit rate."), "S", "cursor"),
     ("size L", "feat(memory): x", body("- Size: L (a week or more)."), "L", "agy"),
     ("risky scope at S", "feat(install): x", body("- Size: S"), "S", "claude"),
     ("risky scope in a list", "fix(api, auth): x", body("- Size: S"), "S", "claude"),
@@ -61,16 +62,16 @@ JUDGE_CASES = [
     ("far negation still counts as risky (lina#59)", "fix(memory): x",
      body("- Size: S", summary="The wizard does not catch this error, so setup aborts before credentials are set."),
      "S", "claude"),
-    ("work devices (lina#37)", "chore(work): x",
+    ("work devices go by size (lina#37)", "chore(work): x",
      body("- Size: M", summary="Every work device is listed, and a real task completes on each."), "M", "claude"),
-    ("no Done when", "fix(home): x", "## Summary\n\nA change.\n\n## Context\n\n- Size: S\n", "S", "claude"),
-    ("empty Done when", "fix(home): x", body("- Size: S", done="## Done when\n\n- [ ]\n"), "S", "claude"),
+    ("no Done when goes by size", "fix(home): x", "## Summary\n\nA change.\n\n## Context\n\n- Size: S\n", "S", "cursor"),
+    ("empty Done when goes by size", "fix(home): x", body("- Size: S", done="## Done when\n\n- [ ]\n"), "S", "cursor"),
     ("open question", "feat(home): x", body("- Size: M", summary="Open question: which card order."), "M", "claude"),
     ("docs only", "docs(readme): fix the install steps", body("- Size: S"), "S", "agy"),
     ("M code", "feat(home): x", body("- Size: M (a few days)."), "M", "claude"),
     ("S code", "feat(home): x", body("- Size: S"), "S", "cursor"),
-    ("no size defaults to claude", "feat(home): x", body("- Depends on: none"), None, "claude"),
-    ("empty Size and Tool fields default to claude", "feat(home): x", body("- Size:\n- Tool:"), None, "claude"),
+    ("unsized feat goes to agy", "feat(home): x", body("- Depends on: none"), None, "agy"),
+    ("empty Size and Tool fields go to agy", "feat(home): x", body("- Size:\n- Tool:"), None, "agy"),
 ]
 
 
@@ -80,13 +81,30 @@ def test_judge(case, title, text, size, tool):
     assert (judgment.size, judgment.tool) == (size, tool), judgment.reason
 
 
-def test_no_size_reason_names_the_default():
+def test_no_size_goes_to_the_orchestrator():
     judgment = il.judge("feat(home): x", body("- Depends on: none"))
-    assert judgment.reason == "no size given; the default tool"
+    assert (judgment.tool, judgment.reason) == ("agy", "no size given: Antigravity Orchestrator plans and sizes it")
+
+
+def test_unsized_idea_goes_to_claude():
+    judgment = il.judge("feat(home): x", body("- Depends on: none"), {"idea"})
+    assert (judgment.size, judgment.tool) == (None, "claude")
+    assert judgment.reason == "idea label: an idea needs design before any work"
+
+
+def test_size_s_with_measurement_goes_to_cursor():
+    judgment = il.judge("feat(home): x", body("- Size: S", summary="Measure the startup time on a real device."))
+    assert (judgment.tool, judgment.reason) == ("cursor", "size S")
+
+
+def test_size_m_fix_with_reproduction_goes_to_claude_by_size():
+    judgment = il.judge("fix(home): x", body("- Size: M", summary="It failed in 3 of 62 runs; flaky on CI."))
+    assert (judgment.tool, judgment.reason) == ("claude", "size M")
 
 
 # One row per rule, in rule order, then the real issues the claude rules were first decided on (2026-11-02).
-# Since 2026-12-01 documents and broad work go to agy, deep work and size M to claude.
+# Since 2026-12-01 documents and broad work go to agy, deep work and size M to claude;
+# measurement, a missing Done when and a reproduction no longer decide the tool.
 RULE_CASES = [
     # (case, title, body, size, tool)
     ("Tool line claude beats size S", "fix(home): x", body("- Size: S\n- Tool: claude — the owner reads the result"),
@@ -103,8 +121,9 @@ RULE_CASES = [
     ("legacy Runner line is ignored", "fix(home): x", body("- Size: S\n- Runner: omo-opus — needs a person"),
      "S", "cursor"),
     ("claude: research", "research(store): x", body("- Size: M"), "M", "claude"),
-    ("claude: measurement", "fix(home): x", body("- Size: M", summary="Benchmark the writes."), "M", "claude"),
-    ("claude: no Done when", "feat(home): x", "## Summary\n\nA change.\n\n## Context\n\n- Size: S\n", "S", "claude"),
+    ("measurement at M goes by size", "fix(home): x", body("- Size: M", summary="Benchmark the writes."), "M", "claude"),
+    ("no Done when at S goes by size", "feat(home): x", "## Summary\n\nA change.\n\n## Context\n\n- Size: S\n",
+     "S", "cursor"),
     ("claude: open design", "feat(home): x", body("- Size: S", summary="The schema is TBD."), "S", "claude"),
     ("claude: design scope", "feat(architecture): x", body("- Size: S"), "S", "claude"),
     ("claude: config scope", "fix(config): x", body("- Size: S"), "S", "claude"),
@@ -116,8 +135,8 @@ RULE_CASES = [
     ("claude: core scope", "feat(core): x", body("- Size: S"), "S", "claude"),
     ("claude: migrate scope", "chore(migrate): x", body("- Size: M"), "M", "claude"),
     ("claude: migration in the title", "refactor(memory): migrate the notes table", body("- Size: S"), "S", "claude"),
-    ("claude: fix with a flaky test at S", "fix(test): x", body("- Size: S", summary="The test is flaky on CI."),
-     "S", "claude"),
+    ("fix with a flaky test at S is cursor", "fix(test): x", body("- Size: S", summary="The test is flaky on CI."),
+     "S", "cursor"),
     ("fix with no reproduction at S is cursor", "fix(test): x", body("- Size: S", summary="It is not flaky."),
      "S", "cursor"),
     ("claude: fix at M in one area", "fix(home): x", body("- Size: M"), "M", "claude"),
@@ -134,6 +153,8 @@ RULE_CASES = [
     ("agy: perf at L in one area", "perf(memory): x", body("- Size: L"), "L", "agy"),
     ("agy: other work at L", "chore(repo): x", body("- Size: L"), "L", "agy"),
     ("agy: scaffold", "chore(app): scaffold the client", body("- Size: S"), "L", "agy"),
+    ("agy: no size", "fix(home): x", body("- Depends on: none"), None, "agy"),
+    ("claude beats unsized: rust scope", "feat(rust): x", body("- Depends on: none"), None, "claude"),
     ("agy: three areas", "feat(home, api, ui): x", body("- Size: S"), "S", "agy"),
     ("claude beats broad: turn-host at L", "feat(turn-host): x", body("- Size: L"), "L", "claude"),
     ("claude beats broad: rust at L", "feat(rust): x", body("- Size: L"), "L", "claude"),
@@ -158,7 +179,7 @@ RULE_CASES = [
      body("- Part of #26. Depends on: #34. Size: L (a week or more).",
           summary="Coding agents plug in through a small contract.",
           done="## Done when\n\n- `lina worker` runs as `ai.lina.worker` (`lina-worker` on Linux) on each work device.\n"),
-     "L", "claude"),
+     "L", "agy"),
     ("lina#67 skills trim", "chore(skills): trim the bundled skills to what the agents use and keep the self-improvement loop",
      body("- Size: M", summary="Cut the bundled `skills/` down to what the owner's eight agents use.\n\n"
           "### Self-improvement in use today (measured on the owner's agents, 2026-11-02)"),
@@ -167,12 +188,12 @@ RULE_CASES = [
      body("Size: S",
           summary="The test failed `assert 2 == 1`. It failed in 3 of 62 lina CI runs today.",
           done="## Done when\n\n- [ ] The cause is found and fixed, with no retry, flaky marker or longer timeout\n"),
-     "S", "claude"),
+     "S", "cursor"),
     ("lina#27 inventory", "chore(inventory): take a read-only inventory of today's setup and a manifest of the frozen sources",
      body("- Part of #26. Depends on: none. Size: S (about a day).",
           summary="Before anything moves, record what runs today and freeze checksums of the sources LINA starts from.",
           done="## Done when\n\n- Checksums of every untouched source are written to a manifest.\n"),
-     "S", "claude"),
+     "S", "cursor"),
 ]
 
 
@@ -205,9 +226,9 @@ LABEL_CASES = [
     ("legacy and the matching tool label: no comment",
      issue("fix(update): x", body("- Size: S"), labels=["bug", "size/S", "omo-opus", "cursor"]),
      set(), {"omo-opus"}, []),
-    ("no size defaults to claude and clears needs-routing",
+    ("no size goes to agy and clears needs-routing",
      issue("feat(home): x", body("- Depends on: none"), labels=["enhancement", "needs-routing"]),
-     {"claude"}, {"needs-routing"}, []),
+     {"agy"}, {"needs-routing"}, []),
     ("Tool line overrides a hand-set label with a comment",
      issue("fix(update): x", body("- Size: S\n- Tool: agy — the owner wants it"), labels=["bug", "size/S", "cursor"]),
      {"agy"}, {"cursor"}, ["cursor"]),
