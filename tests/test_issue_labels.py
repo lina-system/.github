@@ -432,7 +432,7 @@ def test_reasons_name_the_route():
 
 
 def test_tool_line_sends_pattern_work_to_agy():
-    """Aside hands wide, pattern-following work to agy by hand; no rule can see the pattern."""
+    """Wide, pattern-following work is sent to agy by hand; no rule can see the pattern."""
     judgment = il.judge("feat(home): x", body("- Size: M\n- Tool: agy — follows the pattern in X"))
     assert (judgment.size, judgment.tool, judgment.reason) == ("M", "agy", "Tool line: follows the pattern in X")
 
