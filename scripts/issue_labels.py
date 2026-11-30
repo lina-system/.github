@@ -10,19 +10,22 @@ This file is the only copy of the rules; lina, lina-app and lina-os call it thro
 
 Aside orchestrates LINA development with three coding tools, and every issue that is not a
 parent or the Roadmap carries exactly one tool label: claude (Claude Code), agy (Antigravity)
-or cursor (Cursor). When unsure, claude.
+or cursor (Cursor). Big and unsized work defaults to agy; claude keeps the deep work.
 
 Tool, first rule that matches:
   1. A `Tool: <claude|agy|cursor> — <reason>` line. Without a reason it is ignored.
-  2. claude: research work; device, real-data or measurement work; documentation only at
-     size L; three or more title scopes; no checkable Done when; a design decision still
-     open; a title scope in CLAUDE_SCOPES; a migration (the title moves or migrates
-     something into a new place); a fix with a reproduction (a failure rate like "failed in
-     3 of 62 runs", or flaky); a fix or perf at size M or L with one title scope; the body
-     is about security, credentials or personal data; size L.
-  3. agy: documentation only, no design decision; otherwise size M.
-  4. cursor: size S.
-  5. No size could be judged -> claude, the default tool.
+  2. Writing -> agy (Antigravity with Neon alone): a documentation issue (title type docs
+     or the documentation label), at any size, design decision open or not.
+  3. Deep work -> claude: research work; the idea label (an idea needs design before any
+     work); a design decision still open; a title scope in CLAUDE_SCOPES; a migration (the
+     title moves or migrates something into a new place); the body is about security,
+     credentials or personal data.
+  4. Broad work -> agy (Antigravity Orchestrator): size L (scaffolds included), MANY_SCOPES
+     or more title scopes, the ui label, or no size could be judged (the Orchestrator plans
+     and sizes it). Rule 3 comes first, so a size L migration or a size L change in the Rust
+     core stays with claude.
+  5. Size S -> cursor.
+  6. Size M -> claude.
 
 The labels used before 2026-12-01 (LEGACY_LABELS) are never added. They are removed from
 open issues without a comment and kept on closed issues as history.
@@ -45,7 +48,6 @@ from pathlib import Path
 API = "https://api.github.com"
 LABELS_FILE = Path(__file__).resolve().parent.parent / "labels.yml"
 TOOLS = ("claude", "agy", "cursor")
-DEFAULT_TOOL = "claude"
 NEEDS_ROUTING = "needs-routing"  # Retired like the others, but also removed from closed issues.
 # Retired 2026-12-01. Still defined in labels.yml for closed issues; never added, removed from open issues.
 LEGACY_LABELS = ("dsh", "grok-cursor", "omo-opus", "omo-astra", "omo", NEEDS_ROUTING)
@@ -85,12 +87,6 @@ TOOL_RE = re.compile(
 )
 HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
 SCAFFOLD_RE = re.compile(r"\b(scaffold\w*|skeleton|new subsystem)\b|뼈대|새 하위 시스템", re.IGNORECASE)
-MEASURE_RE = re.compile(
-    r"\b(measur\w*|benchmark\w*|real data|live data|production data|"
-    r"on (?:a|the) (?:real |physical )?device|physical device|real device|work devices?|"
-    r"each device|every device|real task|inventory)\b|측정|실데이터|실기기",
-    re.IGNORECASE,
-)
 SENSITIVE_RE = re.compile(
     r"\b(security|credentials?|secrets?|passwords?|private keys?|api keys?|"
     r"personal (?:data|information)|privacy|pii)\b|보안|자격 ?증명|개인 ?정보",
@@ -104,11 +100,6 @@ OPEN_DESIGN_RE = re.compile(
     re.IGNORECASE,
 )
 MIGRATION_RE = re.compile(r"\bmigrat\w*|\bmov(?:e|es|ing)\b.+\binto\b|옮기", re.IGNORECASE)
-REPRO_RE = re.compile(
-    r"\b(?:flaky|flakiness|intermittent\w*|reproduc\w*|repro)\b|"
-    r"\bfail(?:s|ed|ing)?\s+(?:in\s+)?\d+\s+(?:of|out of)\s+\d+|재현|간헐",
-    re.IGNORECASE,
-)
 SENTENCE_RE = re.compile(r"[^.;!?\n]+")
 
 
@@ -159,17 +150,6 @@ def section(body, name):
     return None
 
 
-def has_done_when(body):
-    text = section(body, "Done when")
-    if text is None:
-        return False
-    for line in text.splitlines():
-        item = re.sub(r"^\s*(?:[-*+]|\d+\.)\s*(?:\[[ xX]\]\s*)?", "", line)
-        if re.search(r"\w", item):
-            return True
-    return False
-
-
 def mentions(pattern, text):
     """Return the first match of pattern that is not negated, else None.
 
@@ -209,17 +189,14 @@ def judge(title, body, labels=()):
     override = parse_tool(body)
     if override:
         return Judgment(size, override[0], f"Tool line: {override[1]}")
+    # Writing: documents go to Antigravity at any size, design decision open or not.
+    if kind == "docs" or "documentation" in labels:
+        return Judgment(size, "agy", "documentation: Antigravity with Neon alone")
+    # Deep work, checked before broad work so a size L change in the Rust core stays with claude.
     if kind in ("research", "qa"):
         return Judgment(size, "claude", f"{kind} work")
-    measured = mentions(MEASURE_RE, f"{title}\n{body}")
-    if measured:
-        return Judgment(size, "claude", f"device, real data or measurement ({measured})")
-    if kind == "docs" and size == "L":
-        return Judgment(size, "claude", "documentation only, size L")
-    if len(scopes) >= MANY_SCOPES:
-        return Judgment(size, "claude", f"{len(scopes)} areas ({', '.join(sorted(scopes))})")
-    if not has_done_when(body):
-        return Judgment(size, "claude", "no checkable Done when")
+    if "idea" in labels:
+        return Judgment(size, "claude", "idea label: an idea needs design before any work")
     design = sorted(scopes & DESIGN_SCOPES)
     open_design = mentions(OPEN_DESIGN_RE, body)
     if design or open_design:
@@ -230,23 +207,25 @@ def judge(title, body, labels=()):
     migration = MIGRATION_RE.search(title or "")
     if migration:
         return Judgment(size, "claude", f"migration ({migration.group(0)})")
-    repro = mentions(REPRO_RE, f"{title}\n{body}") if kind == "fix" else None
-    if repro:
-        return Judgment(size, "claude", f"fix with a reproduction ({repro})")
-    if kind in ("fix", "perf") and size in ("M", "L") and len(scopes) <= 1:
-        return Judgment(size, "claude", f"{kind} at size {size} in one area")
     sensitive = mentions(SENSITIVE_RE, body)
     if sensitive:
         return Judgment(size, "claude", f"security, credentials or personal data ({sensitive})")
+    # Broad work: size L (scaffolds are always L), many areas, UI work or no size at all.
     if size == "L":
-        return Judgment(size, "claude", f"size L: {size_reason}")
-    if kind == "docs":
-        return Judgment(size, "agy", "documentation only")
-    if size == "M":
-        return Judgment(size, "agy", "size M")
+        broad = size_reason
+    elif len(scopes) >= MANY_SCOPES:
+        broad = f"{len(scopes)} areas: {', '.join(sorted(scopes))}"
+    elif "ui" in labels:
+        broad = "ui label"
+    else:
+        broad = None
+    if broad:
+        return Judgment(size, "agy", f"broad work: Antigravity Orchestrator ({broad})")
+    if size is None:
+        return Judgment(size, "agy", "no size given: Antigravity Orchestrator plans and sizes it")
     if size == "S":
         return Judgment(size, "cursor", "size S")
-    return Judgment(size, DEFAULT_TOOL, "no size given; the default tool")
+    return Judgment(size, "claude", "size M")
 
 
 def is_parent_or_roadmap(issue):
