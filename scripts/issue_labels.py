@@ -10,22 +10,23 @@ This file is the only copy of the rules; lina, lina-app and lina-os call it thro
 
 Aside orchestrates LINA development with three coding tools, and every issue that is not a
 parent or the Roadmap carries exactly one tool label: claude (Claude Code), agy (Antigravity)
-or cursor (Cursor). Big and unsized work defaults to agy; claude keeps the deep work.
+or cursor (Cursor). Claude Code is the default. The Antigravity Orchestrator suits wide work
+on an established pattern, which a rule cannot detect reliably, so rule 4 is conservative;
+Aside sends other pattern-following work to agy by hand with a Tool line.
 
 Tool, first rule that matches:
   1. A `Tool: <claude|agy|cursor> — <reason>` line. Without a reason it is ignored.
-  2. Writing -> agy (Antigravity with Neon alone): a documentation issue (title type docs
-     or the documentation label), at any size, design decision open or not.
+  2. Documentation -> agy (Antigravity with Neon alone): title type docs or the
+     documentation label, at any size, design decision open or not.
   3. Deep work -> claude: research work; the idea label (an idea needs design before any
      work); a design decision still open; a title scope in CLAUDE_SCOPES; a migration (the
      title moves or migrates something into a new place); the body is about security,
      credentials or personal data.
-  4. Broad work -> agy (Antigravity Orchestrator): size L (scaffolds included), MANY_SCOPES
-     or more title scopes, the ui label, or no size could be judged (the Orchestrator plans
-     and sizes it). Rule 3 comes first, so a size L migration or a size L change in the Rust
-     core stays with claude.
+  4. Wide refactor -> agy (Antigravity Orchestrator): only a title type refactor that is
+     size L or has MANY_SCOPES or more title scopes. Rule 3 comes first, so a size L
+     refactor in the Rust core stays with claude.
   5. Size S -> cursor.
-  6. Size M -> claude.
+  6. Everything else -> claude: size M, size L (scaffolds included) and no size given.
 
 The labels used before 2026-12-01 (LEGACY_LABELS) are never added. They are removed from
 open issues without a comment and kept on closed issues as history.
@@ -184,15 +185,15 @@ def judge(title, body, labels=()):
     kind, scopes = parse_title(title)
     # A form can set the kind by label alone (the research form adds `research`, no title prefix).
     kind = kind or next((name for name in ("research", "qa") if name in labels), None)
-    size, size_reason = judge_size(title, body)
+    size, _ = judge_size(title, body)
 
     override = parse_tool(body)
     if override:
         return Judgment(size, override[0], f"Tool line: {override[1]}")
-    # Writing: documents go to Antigravity at any size, design decision open or not.
+    # Documentation goes to Antigravity at any size, design decision open or not.
     if kind == "docs" or "documentation" in labels:
         return Judgment(size, "agy", "documentation: Antigravity with Neon alone")
-    # Deep work, checked before broad work so a size L change in the Rust core stays with claude.
+    # Deep work, checked before wide refactors so a size L refactor in the Rust core stays with claude.
     if kind in ("research", "qa"):
         return Judgment(size, "claude", f"{kind} work")
     if "idea" in labels:
@@ -210,22 +211,14 @@ def judge(title, body, labels=()):
     sensitive = mentions(SENSITIVE_RE, body)
     if sensitive:
         return Judgment(size, "claude", f"security, credentials or personal data ({sensitive})")
-    # Broad work: size L (scaffolds are always L), many areas, UI work or no size at all.
-    if size == "L":
-        broad = size_reason
-    elif len(scopes) >= MANY_SCOPES:
-        broad = f"{len(scopes)} areas: {', '.join(sorted(scopes))}"
-    elif "ui" in labels:
-        broad = "ui label"
-    else:
-        broad = None
-    if broad:
-        return Judgment(size, "agy", f"broad work: Antigravity Orchestrator ({broad})")
-    if size is None:
-        return Judgment(size, "agy", "no size given: Antigravity Orchestrator plans and sizes it")
+    # Wide work on an established pattern: only a refactor that is size L or spans many areas.
+    if kind == "refactor" and (size == "L" or len(scopes) >= MANY_SCOPES):
+        return Judgment(size, "agy", "wide refactor: Antigravity Orchestrator")
     if size == "S":
         return Judgment(size, "cursor", "size S")
-    return Judgment(size, "claude", "size M")
+    if size is None:
+        return Judgment(size, "claude", "no size given; the default tool")
+    return Judgment(size, "claude", f"size {size}")
 
 
 def is_parent_or_roadmap(issue):

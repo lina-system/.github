@@ -40,7 +40,7 @@ JUDGE_CASES = [
     ("lina#77 fix S", "fix(workspace): load Desk instructions for nested task workspaces",
      body("- Depends on: none\n- Size: S"), "S", "cursor"),
     ("lina-app#2 scaffold", "chore(repo): scaffold the web client with alpha versioning, CI and the generated API client",
-     body("- Depends on: none. Size: M (a few days)."), "L", "agy"),
+     body("- Depends on: none. Size: M (a few days)."), "L", "claude"),
     ("lina#61 ci(merge) M", "ci(merge): enforce the delivery procedure with required checks and write it down",
      body("- Part of #26. Depends on: none. Size: M."), "M", "claude"),
     ("lina#9 build(deps) S", "build(deps): drop the extras of deleted features",
@@ -50,7 +50,7 @@ JUDGE_CASES = [
     ("research prefix", "research(os): pick the base image", body("- Size: S"), "S", "claude"),
     ("measurement in body no longer decides", "test(memory): x",
      body("- Size: S", summary="Measure the cache hit rate."), "S", "cursor"),
-    ("size L", "feat(memory): x", body("- Size: L (a week or more)."), "L", "agy"),
+    ("size L", "feat(memory): x", body("- Size: L (a week or more)."), "L", "claude"),
     ("risky scope at S", "feat(install): x", body("- Size: S"), "S", "claude"),
     ("risky scope in a list", "fix(api, auth): x", body("- Size: S"), "S", "claude"),
     ("credentials in body", "fix(home): x", body("- Size: S", summary="Move the API keys into the keychain."), "S", "claude"),
@@ -70,8 +70,8 @@ JUDGE_CASES = [
     ("docs only", "docs(readme): fix the install steps", body("- Size: S"), "S", "agy"),
     ("M code", "feat(home): x", body("- Size: M (a few days)."), "M", "claude"),
     ("S code", "feat(home): x", body("- Size: S"), "S", "cursor"),
-    ("unsized feat goes to agy", "feat(home): x", body("- Depends on: none"), None, "agy"),
-    ("empty Size and Tool fields go to agy", "feat(home): x", body("- Size:\n- Tool:"), None, "agy"),
+    ("unsized feat goes to claude", "feat(home): x", body("- Depends on: none"), None, "claude"),
+    ("empty Size and Tool fields go to claude", "feat(home): x", body("- Size:\n- Tool:"), None, "claude"),
 ]
 
 
@@ -81,9 +81,9 @@ def test_judge(case, title, text, size, tool):
     assert (judgment.size, judgment.tool) == (size, tool), judgment.reason
 
 
-def test_no_size_goes_to_the_orchestrator():
+def test_no_size_goes_to_the_default_tool():
     judgment = il.judge("feat(home): x", body("- Depends on: none"))
-    assert (judgment.tool, judgment.reason) == ("agy", "no size given: Antigravity Orchestrator plans and sizes it")
+    assert (judgment.tool, judgment.reason) == ("claude", "no size given; the default tool")
 
 
 def test_unsized_idea_goes_to_claude():
@@ -103,7 +103,7 @@ def test_size_m_fix_with_reproduction_goes_to_claude_by_size():
 
 
 # One row per rule, in rule order, then the real issues the claude rules were first decided on (2026-11-02).
-# Since 2026-12-01 documents and broad work go to agy, deep work and size M to claude;
+# Since 2026-12-01 Claude Code is the default; documents and wide refactors go to agy, size S to cursor;
 # measurement, a missing Done when and a reproduction no longer decide the tool.
 RULE_CASES = [
     # (case, title, body, size, tool)
@@ -149,19 +149,30 @@ RULE_CASES = [
     ("agy: docs in a claude scope", "docs(rust): x", body("- Size: S"), "S", "agy"),
     ("agy: docs only at M", "docs(guide): x", body("- Size: M"), "M", "agy"),
     ("agy: docs only with no size", "docs(guide): x", body("- Depends on: none"), None, "agy"),
-    ("agy: feat at L with no deep-work mark", "feat(home): x", body("- Size: L"), "L", "agy"),
-    ("agy: perf at L in one area", "perf(memory): x", body("- Size: L"), "L", "agy"),
-    ("agy: other work at L", "chore(repo): x", body("- Size: L"), "L", "agy"),
-    ("agy: scaffold", "chore(app): scaffold the client", body("- Size: S"), "L", "agy"),
-    ("agy: no size", "fix(home): x", body("- Depends on: none"), None, "agy"),
-    ("claude beats unsized: rust scope", "feat(rust): x", body("- Depends on: none"), None, "claude"),
-    ("agy: three areas", "feat(home, api, ui): x", body("- Size: S"), "S", "agy"),
-    ("claude beats broad: turn-host at L", "feat(turn-host): x", body("- Size: L"), "L", "claude"),
-    ("claude beats broad: rust at L", "feat(rust): x", body("- Size: L"), "L", "claude"),
-    ("claude beats broad: migration at L", "refactor(memory): migrate the notes table", body("- Size: L"),
+    ("claude: feat at L", "feat(home): x", body("- Size: L"), "L", "claude"),
+    ("claude: perf at L in one area", "perf(memory): x", body("- Size: L"), "L", "claude"),
+    ("claude: other work at L", "chore(repo): x", body("- Size: L"), "L", "claude"),
+    ("claude: scaffold", "chore(app): scaffold the client", body("- Size: S"), "L", "claude"),
+    ("claude: no size", "fix(home): x", body("- Depends on: none"), None, "claude"),
+    ("claude: unsized rust scope", "feat(rust): x", body("- Depends on: none"), None, "claude"),
+    ("cursor: feat in three areas at S", "feat(home, api, ui): x", body("- Size: S"), "S", "cursor"),
+    ("agy: refactor at L", "refactor(worker): x", body("- Size: L"), "L", "agy"),
+    ("agy: refactor in three areas at S", "refactor(home, api, ui): x", body("- Size: S"), "S", "agy"),
+    ("agy: refactor in three areas at M", "refactor(home, api, ui): x", body("- Size: M"), "M", "agy"),
+    ("agy: refactor in three areas with no size", "refactor(home, api, ui): x", body("- Depends on: none"),
+     None, "agy"),
+    ("claude: refactor at M", "refactor(worker): x", body("- Size: M"), "M", "claude"),
+    ("claude: refactor in two areas at M", "refactor(home, api): x", body("- Size: M"), "M", "claude"),
+    ("claude: refactor with no size", "refactor(worker): x", body("- Depends on: none"), None, "claude"),
+    ("cursor: refactor at S", "refactor(worker): x", body("- Size: S"), "S", "cursor"),
+    ("claude beats wide refactor: turn-host at L", "refactor(turn-host): x", body("- Size: L"), "L", "claude"),
+    ("claude beats wide refactor: rust in three areas", "refactor(rust, home, api): x", body("- Size: M"),
+     "M", "claude"),
+    ("claude beats wide refactor: migration at L", "refactor(memory): migrate the notes table", body("- Size: L"),
      "L", "claude"),
-    ("claude beats broad: security at L", "feat(home): x", body("- Size: L", summary="Store the API keys safely."),
-     "L", "claude"),
+    ("claude beats wide refactor: security at L", "refactor(home): x",
+     body("- Size: L", summary="Store the API keys safely."), "L", "claude"),
+    ("claude: turn-host feat at L", "feat(turn-host): x", body("- Size: L"), "L", "claude"),
     ("claude: fix at M in two areas", "fix(home, api): x", body("- Size: M"), "M", "claude"),
     ("claude: feat at M", "feat(home): x", body("- Size: M"), "M", "claude"),
     ("cursor: chore at S", "chore(repo): x", body("- Size: S"), "S", "cursor"),
@@ -179,7 +190,7 @@ RULE_CASES = [
      body("- Part of #26. Depends on: #34. Size: L (a week or more).",
           summary="Coding agents plug in through a small contract.",
           done="## Done when\n\n- `lina worker` runs as `ai.lina.worker` (`lina-worker` on Linux) on each work device.\n"),
-     "L", "agy"),
+     "L", "claude"),
     ("lina#67 skills trim", "chore(skills): trim the bundled skills to what the agents use and keep the self-improvement loop",
      body("- Size: M", summary="Cut the bundled `skills/` down to what the owner's eight agents use.\n\n"
           "### Self-improvement in use today (measured on the owner's agents, 2026-11-02)"),
@@ -212,7 +223,7 @@ LABEL_CASES = [
      issue("fix(update): x", body("- Size: S")), {"bug", "size/S", "cursor"}, set(), []),
     ("size label follows the judgment",
      issue("chore(repo): scaffold the app", body("- Size: M"), labels=["maintenance", "size/M", "cursor"]),
-     {"size/L", "agy"}, {"size/M", "cursor"}, ["cursor"]),
+     {"size/L", "claude"}, {"size/M", "cursor"}, ["cursor"]),
     ("legacy label is replaced without a comment",
      issue("fix(update): x", body("- Size: S"), labels=["bug", "size/S", "dsh"]),
      {"cursor"}, {"dsh"}, []),
@@ -226,9 +237,12 @@ LABEL_CASES = [
     ("legacy and the matching tool label: no comment",
      issue("fix(update): x", body("- Size: S"), labels=["bug", "size/S", "omo-opus", "cursor"]),
      set(), {"omo-opus"}, []),
-    ("no size goes to agy and clears needs-routing",
+    ("no size goes to claude and clears needs-routing",
      issue("feat(home): x", body("- Depends on: none"), labels=["enhancement", "needs-routing"]),
-     {"agy"}, {"needs-routing"}, []),
+     {"claude"}, {"needs-routing"}, []),
+    ("agy on a size L feat is replaced by claude with a comment",
+     issue("feat(home): x", body("- Size: L"), labels=["enhancement", "size/L", "agy"]),
+     {"claude"}, {"agy"}, ["agy"]),
     ("Tool line overrides a hand-set label with a comment",
      issue("fix(update): x", body("- Size: S\n- Tool: agy — the owner wants it"), labels=["bug", "size/S", "cursor"]),
      {"agy"}, {"cursor"}, ["cursor"]),
@@ -319,20 +333,28 @@ def test_label_descriptions_fit_github():
 
 
 def test_label_routing():
-    """The documentation label routes like a docs title; the ui label like broad work."""
+    """The documentation label routes like a docs title; the ui label no longer decides the tool."""
     assert il.judge("Write the install guide", body("- Size: L"), {"documentation"}).tool == "agy"
     judgment = il.judge("feat(home): x", body("- Size: M"), {"ui"})
-    assert judgment.tool == "agy"
-    assert judgment.reason == "broad work: Antigravity Orchestrator (ui label)"
-    assert il.judge("feat(home): x", body("- Size: M")).tool == "claude"
-    # Deep work still wins over the ui label.
+    assert (judgment.tool, judgment.reason) == ("claude", "size M")
+    assert il.judge("feat(home): x", body("- Size: S"), {"ui"}).tool == "cursor"
     assert il.judge("feat(rust): x", body("- Size: M"), {"ui"}).tool == "claude"
 
 
 def test_reasons_name_the_route():
     assert il.judge("docs(guide): x", body("- Size: L")).reason == "documentation: Antigravity with Neon alone"
-    assert il.judge("feat(home): x", body("- Size: L")).reason == "broad work: Antigravity Orchestrator (Size: L)"
+    assert il.judge("refactor(worker): x", body("- Size: L")).reason == "wide refactor: Antigravity Orchestrator"
+    assert il.judge("refactor(turn-host): x", body("- Size: L")).reason == "risky scope (turn-host)"
+    assert il.judge("feat(home): x", body("- Size: L")).reason == "size L"
     assert il.judge("feat(home): x", body("- Size: M")).reason == "size M"
+    assert il.judge("feat(home): x", body("- Size: S")).reason == "size S"
+    assert il.judge("feat(home): x", body("- Depends on: none")).reason == "no size given; the default tool"
+
+
+def test_tool_line_sends_pattern_work_to_agy():
+    """Aside hands wide, pattern-following work to agy by hand; no rule can see the pattern."""
+    judgment = il.judge("feat(home): x", body("- Size: M\n- Tool: agy — follows the pattern in X"))
+    assert (judgment.size, judgment.tool, judgment.reason) == ("M", "agy", "Tool line: follows the pattern in X")
 
 
 TOOL_LINE_WINS = [
