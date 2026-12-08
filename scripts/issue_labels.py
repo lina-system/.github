@@ -12,7 +12,6 @@ Rules for an open issue:
   1. Kind: an issue without a kind label gets one from its Conventional Commit title type.
   2. Size: a `Size: S|M|L` line in the body sets the size label. Without that line the size
      label stays as it was set by hand.
-  3. A label marked `retired: true` in labels.yml is removed and never added.
 Closed issues are left as they are.
 
 Size: S is 1-2 files, about 100 lines, one area; M is 3-8 files or a few hundred lines,
@@ -66,12 +65,11 @@ def size_line(body):
     return match.group(1) if match else None
 
 
-def plan_issue(issue, retired=frozenset()):
+def plan_issue(issue):
     labels = {label["name"] for label in issue.get("labels", [])}
     plan = Plan()
     if issue.get("state") == "closed":
         return plan
-    plan.remove |= labels & set(retired)
     kind = KIND_BY_TYPE.get(title_type(issue.get("title")) or "")
     if kind and not labels & KINDS:
         plan.add.add(kind)
@@ -84,10 +82,7 @@ def plan_issue(issue, retired=frozenset()):
 
 
 def plan_definitions(wanted, current):
-    """Return (create, update, extra) from the labels.yml entries and the repository's labels.
-
-    A retired entry is corrected where the label still exists and is never created.
-    """
+    """Return (create, update, extra) from the labels.yml entries and the repository's labels."""
     by_name = {label["name"].lower(): label for label in current}
     create, update = [], []
     for label in wanted:
@@ -95,8 +90,7 @@ def plan_definitions(wanted, current):
         desc = label.get("description") or ""
         have = by_name.get(label["name"].lower())
         if have is None:
-            if not label.get("retired"):
-                create.append({"name": label["name"], "color": color, "description": desc})
+            create.append({"name": label["name"], "color": color, "description": desc})
         elif have["name"] != label["name"] or have["color"].lower() != color or (have.get("description") or "") != desc:
             update.append({"old": have["name"], "name": label["name"], "color": color, "description": desc})
     names = {label["name"].lower() for label in wanted}
@@ -171,8 +165,7 @@ def cell(names):
     return ", ".join(sorted(names)) or "-"
 
 
-def run_issues(gh, repo, only, labels_file):
-    retired = {label["name"] for label in load_labels(labels_file) if label.get("retired")}
+def run_issues(gh, repo, only):
     if only:
         issues = [gh.request("GET", f"/repos/{repo}/issues/{only}")[0]]
     else:
@@ -181,7 +174,7 @@ def run_issues(gh, repo, only, labels_file):
     rows = ["| Issue | Labels now | Labels after |", "| --- | --- | --- |"]
     for issue in sorted(issues, key=lambda i: i["number"]):
         number = issue["number"]
-        plan = plan_issue(issue, retired)
+        plan = plan_issue(issue)
         labels = {label["name"] for label in issue.get("labels", [])}
         after = (labels | plan.add) - plan.remove
         if after != labels:
@@ -212,7 +205,7 @@ def main(argv=None):
     if args.mode == "sync":
         run_sync(gh, args.repo, args.labels_file)
     else:
-        run_issues(gh, args.repo, args.issue, args.labels_file)
+        run_issues(gh, args.repo, args.issue)
 
 
 if __name__ == "__main__":

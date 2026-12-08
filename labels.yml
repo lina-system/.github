@@ -20,56 +20,6 @@
   color: bfd4f2
   description: "Kind: refactor, tests, CI, build or other upkeep (chore:, refactor:, test:, ci:, build:)"
 
-# Retired. Removed from open issues and never added; closed issues keep them as history.
-- name: claude
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: claude-fable
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: agy
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: cursor
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: dsh
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: grok-cursor
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: omo-opus
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: omo-astra
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: omo
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: needs-routing
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: ready
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-- name: blocked
-  color: ededed
-  description: "Retired: not used"
-  retired: true
-
 # Size, from the Size line in Context, or set by hand when there is no such line.
 - name: size/S
   color: c2e0c6
