@@ -1,4 +1,4 @@
-# Labels shared by lina, lina-app and lina-os.
+# Labels shared by lina and lina-os.
 # .github/workflows/issue-labels.yml in this repository creates missing labels and corrects
 # color and description once a day and on manual runs. Labels not listed here are reported,
 # never deleted.
@@ -20,43 +20,57 @@
   color: bfd4f2
   description: "Kind: refactor, tests, CI, build or other upkeep (chore:, refactor:, test:, ci:, build:)"
 
-# Tool. Judged by scripts/issue_labels.py; change it with a `Tool: <name> — <reason>` line.
-# Parent issues and the Roadmap carry none.
+# Retired. Removed from open issues and never added; closed issues keep them as history.
 - name: claude
-  color: d97757
-  description: "Tool: Claude Code, Opus-led - the default: size M code, bug fixes, Rust follow-ups, no size"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: claude-fable
-  color: a0522d
-  description: "Tool: Claude Code, Fable-led - new designs and Rust slices, migrations, security, size L"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: agy
-  color: fbca04
-  description: "Tool: Antigravity - documents (Neon alone); wide refactors on an existing pattern (Orchestrator)"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: cursor
-  color: 006b75
-  description: "Tool: Cursor - size S changes in one area"
-
-# Retired 2026-12-01. Kept so closed issues keep their history; the rules never add them
-# and remove them from open issues.
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: dsh
-  color: 0e8a16
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: grok-cursor
-  color: 1d76db
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: omo-opus
-  color: 8a63d2
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: omo-astra
-  color: 0052cc
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: omo
-  color: 5319e7
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 - name: needs-routing
-  color: e99695
-  description: "Retired 2026-12-01: replaced by the tool labels claude, agy, cursor"
+  color: ededed
+  description: "Retired: not used"
+  retired: true
+- name: ready
+  color: ededed
+  description: "Retired: not used"
+  retired: true
+- name: blocked
+  color: ededed
+  description: "Retired: not used"
+  retired: true
 
-# Size, from the Size line in Context (scaffold work is always L).
+# Size, from the Size line in Context, or set by hand when there is no such line.
 - name: size/S
   color: c2e0c6
   description: "Size: 1-2 files, about 100 lines, one area"
@@ -82,7 +96,7 @@
   color: cfd3d7
   description: "Changes nothing users get; no CHANGELOG.md line needed"
 
-# Used by the merge gates and procedures of the repositories (lina docs/delivery.md, lina-app#16).
+# Used by the merge gates and procedures of the repositories (lina docs/delivery.md).
 - name: dev-red-fix
   color: b60205
   description: "Fixes a check that is red on dev; the only kind of PR that merges while dev is red"
