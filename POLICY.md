@@ -1,16 +1,15 @@
 # lina-system repository policy
 
-This policy applies to every lina-system repository: lina, lina-app and lina-os. It sets the common rules for branches, pull requests, verification, review, merging, the changelog, versions and releases.
+This policy applies to every public lina-system product repository: lina and lina-os. It sets the common rules for branches, pull requests, verification, review, merging, the changelog, versions and releases.
 
 During the alpha the rules are kept small on purpose: required checks named by each repository, one automated review, merge commits, and a changelog line per pull request. Each repository adds what is specific to it, such as its build, test and QA commands, in its own docs. A repository's docs may add to this policy but not contradict it.
 
 | Repository | What it is | CI |
 | --- | --- | --- |
-| [lina](https://github.com/lina-system/lina) | A full fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT, Nous Research). Upstream changes are taken selectively; see [docs/forking.md](https://github.com/lina-system/lina/blob/dev/docs/forking.md). | Required checks are listed in its [docs/delivery.md](https://github.com/lina-system/lina/blob/dev/docs/delivery.md) |
-| [lina-app](https://github.com/lina-system/lina-app) | The desktop and mobile app. No code yet. | None until it has code |
+| [lina](https://github.com/lina-system/lina) | LINA core, agent engine, web and mobile app, glasses lens, and macOS helper. | Required checks are listed in its [docs/delivery.md](https://github.com/lina-system/lina/blob/dev/docs/delivery.md) |
 | [lina-os](https://github.com/lina-system/lina-os) | An optional Linux distribution. No code yet. | None until it has code |
 
-All three are public and licensed under the GNU Affero General Public License v3.0 (`AGPL-3.0-only`).
+Both are public and licensed under the GNU Affero General Public License v3.0 (`AGPL-3.0-only`).
 
 A worker is a coding tool or agent working on a repository.
 
@@ -82,7 +81,7 @@ A worker is a coding tool or agent working on a repository.
 
 ## 9. Protected settings
 
-These settings are enforced on lina, lina-app and lina-os:
+These settings are enforced on lina and lina-os:
 
 - Merge commits only: squash and rebase merging are disabled.
 - `dev` and `main` (and `upstream` in lina) refuse deletion and force push (repository ruleset). In lina, `dev` and `main` also require the checks listed in its `docs/delivery.md`.
